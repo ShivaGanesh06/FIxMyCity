@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FixMyCity Prototype</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; }
+    #map { height: 100vh; width: 100%; }
+    #form-container {
+      position: absolute; top: 10px; left: 10px;
+      background: white; padding: 10px; border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1000;
+    }
+    input, select, textarea, button { width: 100%; margin: 5px 0; padding: 6px; }
+  </style>
+</head>
+<body>
+  <div id="form-container">
+    <h3>Report an Issue</h3>
+    <select id="issueType">
+      <option value="pothole">Pothole</option>
+      <option value="garbage">Garbage</option>
+      <option value="road">Damaged Road</option>
+    </select>
+    <textarea id="description" placeholder="Enter description"></textarea>
+    <input type="file" id="image" accept="image/*">
+    <button onclick="useMyLocation()">📍 Use My Location</button>
+    <button onclick="submitIssue()">Report Issue</button>
+    <p style="font-size:12px;">Or click on map to set location</p>
+  </div>
+  
+  <div id="map"></div>
+
+  <script>
+    // Initialize map (Hyderabad center as default)
+    const map = L.map('map').setView([17.385044, 78.486671], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    let selectedLatLng = null;
+
+    // Icons for issues
+    const icons = {
+      pothole: L.icon({ iconUrl: "https://cdn-icons-png.flaticon.com/512/565/565547.png", iconSize: [32,32] }),
+      garbage: L.icon({ iconUrl: "https://cdn-icons-png.flaticon.com/512/502/502195.png", iconSize: [32,32] }),
+      road: L.icon({ iconUrl: "https://cdn-icons-png.flaticon.com/512/2991/2991148.png", iconSize: [32,32] })
+    };
+
+    // Click on map to choose location
+    map.on("click", function(e) {
+      selectedLatLng = e.latlng;
+      alert(`Location selected: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);
+    });
+
+    // Use IP-based geolocation
+    function useMyLocation() {
+      fetch("https://ip-api.com/json/")
+        .then(res => res.json())
+        .then(data => {
+          if (data.status === "success") {
+            selectedLatLng = { lat: data.lat, lng: data.lon };
+            map.setView([selectedLatLng.lat, selectedLatLng.lng], 15);
+            L.marker([selectedLatLng.lat, selectedLatLng.lng]).addTo(map)
+              .bindPopup("📍 Approximate Location (IP-based)").openPopup();
+          } else {
+            alert("Unable to fetch location. Please click on the map.");
+          }
+        })
+        .catch(err => {
+          console.error(err);
+          alert("Error fetching location. Please click on the map.");
+        });
+    }
+
+    // Submit Issue
+    function submitIssue() {
+      const type = document.getElementById("issueType").value;
+      const desc = document.getElementById("description").value;
+      const file = document.getElementById("image").files[0];
+
+      if (!selectedLatLng) {
+        alert("Please select a location (click map or use GPS/IP).");
+        return;
+      }
+
+      let imgHTML = "";
+      if (file) {
+        const url = URL.createObjectURL(file);
+        imgHTML = `<br><img src="${url}" width="150">`;
+      }
+
+      const marker = L.marker([selectedLatLng.lat, selectedLatLng.lng], { icon: icons[type] }).addTo(map);
+      marker.bindPopup(`<b>${type.toUpperCase()}</b><br>${desc}${imgHTML}`).openPopup();
+
+      // Reset form
+      document.getElementById("description").value = "";
+      document.getElementById("image").value = "";
+      selectedLatLng = null;
+    }
+  </script>
+</body>
+</html>
